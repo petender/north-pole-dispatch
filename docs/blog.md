@@ -24,6 +24,29 @@ supervisor agent**. The example does not claim to deploy a Foundry Workflow or
 an autonomous sub-agent/A2A system. This explicit pipeline is intentional:
 every handoff has a prerequisite, and a conference presenter needs reliable pauses.
 
+## Choose your experience
+
+You can use the same repository in two ways. You do **not** need to complete the
+coding exercises before trying the working demo.
+
+| | Path A: deploy and demonstrate | Path B: implement and learn |
+| --- | --- | --- |
+| Goal | See the complete Foundry flow without editing C# | Build each specialist in VS Code |
+| Agent definitions | Completed reference definitions already in the repository | Your methods in `AgentLessons.cs` |
+| azd setting | `WORKSHOP_COMPLETED_LESSONS=true` | `WORKSHOP_COMPLETED_LESSONS=false` |
+| Source edits required | None | Copy each factory replacement from the blog |
+| After deployment | Enable the elves and run the flow | Implement, build, deploy, then enable/run each elf |
+| Presenter password | Required to unlock billable actions | Also required to unlock billable actions |
+
+Start with the shared setup in sections 1-2, then choose **Path A or Path B in
+section 3**. Path A readers can skip the source-edit exercises in sections 4-10
+and go to section 11 to explore the UI. Path B readers continue through those
+exercises in order.
+
+Both paths create **real Foundry agents** when the app is in Foundry mode.
+"Presenter demo" does not mean offline simulation: simulation is a separate,
+explicitly labeled option described in section 12.
+
 ## 1. What Foundry contributes
 
 A model predicts useful output. A prompt agent gives that model a persistent,
@@ -111,22 +134,167 @@ The complete reference implementation is beside you, not hidden in another branc
 
 ## 3. Deploy Azure with azd
 
-Sign in and create a new environment. You need permissions to create resources
+You need permissions to create resources
 and role assignments, such as Contributor plus Role Based Access Control
 Administrator at the relevant scope. Subscription Owner also has these capabilities.
 An inference-capable model with available quota is required.
 
+Run the following commands from the project root in your terminal. Sign in once
+for either path:
+
 ```powershell
 az login
 azd auth login
+```
+
+### Path A: deploy the complete presenter demo
+
+Choose this if you want to click through the working scenario, present it to an
+audience, or inspect the running agents before touching the code.
+**No agent-factory edits are required.**
+
+```powershell
+azd env new santa-presenter
+azd env set AZURE_LOCATION centralus
+azd env set AZURE_MODEL_NAME gpt-5.4-mini
+azd env set AZURE_MODEL_VERSION 2026-03-17
+azd env set AZURE_MODEL_CAPACITY 50
+azd env set WORKSHOP_MODE Foundry
+azd env set WORKSHOP_COMPLETED_LESSONS true
+.\scripts\Initialize-Presenter.ps1
+azd up
+```
+
+After deployment:
+
+1. Open the application URL printed by azd in Edge, Chrome or VS Code's browser.
+2. Retrieve the presenter password privately with
+   `azd env get-value WORKSHOP_PRESENTER_PASSWORD`, then unlock the booth.
+3. Scroll down to **Inside the workshop**. On each gray elf, click **Build this elf**
+   to open the code drawer, then **Enable elf** to create its Foundry agent.
+   Opening the drawer alone does not create or execute an agent.
+4. Post the default Dear Santa letter. This creates a new order and resets its
+   demo stock/progress; it does not call any agent.
+5. Click **Run next elf** to execute one enabled stage at a time, or enable all
+   five and click **Auto sleigh** to execute the whole pipeline.
+6. Verify five completed cards, two gifts, 1.6 kg and a `gingerbread-7` receipt.
+
+The code drawer shows how each definition works, but **does not modify your
+local C# source**. The app uses the reference definitions already shipped in
+[AgentCatalog.cs](../src/SantaWorkshop/AgentCatalog.cs).
+You can now skip to section 11, or choose Path B in a separate environment
+to practice implementing the factories yourself.
+
+### Path B: deploy the empty starter, then implement in VS Code
+
+Choose this if you want the hands-on exercise: copy the replacements in this
+blog, compile, deploy your changes and test each specialist.
+
+```powershell
 azd env new santa-learning
 azd env set AZURE_LOCATION centralus
 azd env set AZURE_MODEL_NAME gpt-5.4-mini
 azd env set AZURE_MODEL_VERSION 2026-03-17
 azd env set AZURE_MODEL_CAPACITY 50
+azd env set WORKSHOP_MODE Foundry
+azd env set WORKSHOP_COMPLETED_LESSONS false
 .\scripts\Initialize-Presenter.ps1
 azd up
 ```
+
+After deployment:
+
+1. Open the application URL and unlock the same presenter booth using your
+   environment's password. Unlocking does **not** fill in the empty factories.
+2. Confirm the **LEARNER STARTER** banner is visible. A fresh project's Agents
+   view has zero agents. Trying to enable an unimplemented elf reports which
+   factory you need to implement.
+3. Continue with sections 4-5. Replace Pip's `=> null;` method in
+   [AgentLessons.cs](../src/SantaWorkshop/AgentLessons.cs) with its **After** snippet.
+4. Save, run `dotnet build .\src\SantaWorkshop\SantaWorkshop.csproj`, then
+   `azd deploy web`.
+5. Refresh the site, unlock, post a letter, enable Pip and run his stage.
+6. Repeat the factory edit, build, deployment and replay for Wren, Tinsel,
+   Dash and Santa using sections 7-10.
+
+Each source edit becomes available to Azure **after you deploy the rebuilt app**.
+You still click **Enable elf** to create the corresponding Foundry agent and
+**Run next elf** to invoke it. Compiling/deploying alone does neither.
+
+### How does the app know which path I chose?
+
+It reads an explicit server-side configuration setting, not your password,
+browser, button clicks or whether VS Code is open:
+
+```text
+azd environment variable:  WORKSHOP_COMPLETED_LESSONS
+           |
+           v
+Bicep parameter:           useCompletedLessons
+           |
+           v
+Azure App Service setting: Workshop__UseCompletedLessons
+           |
+           v
+C# options property:       WorkshopOptions.UseCompletedLessons
+```
+
+- **true:** enabling an elf uses the completed `AgentCatalog` definition.
+  Your lesson factories are bypassed, even if they still return `null`.
+- **false:** enabling an elf uses your matching `AgentLessons` factory.
+  If it returns `null`, enabling fails visibly until you implement and redeploy it.
+
+The branch is implemented in
+[AgentRuntime.cs](../src/SantaWorkshop/AgentRuntime.cs). Both branches use the
+same Foundry client, prompts, tools, workflow state and web UI.
+The presenter password is a separate authorization gate used by **both paths**.
+`WORKSHOP_MODE=Foundry` selects real Azure calls; `Simulation` selects the
+offline runtime. Do not confuse that runtime setting with the lesson-path setting.
+
+To check what you configured for the currently selected azd environment:
+
+```powershell
+azd env get-value WORKSHOP_COMPLETED_LESSONS
+```
+
+To check what the **deployed app actually uses**, open its Azure App Service
+configuration/environment variables and inspect `Workshop__UseCompletedLessons`.
+The azd value and Azure setting can differ if you changed the former but have
+not provisioned the update.
+
+### Switching paths in an existing environment
+
+Prefer separate `santa-presenter` and `santa-learning` environments if you want
+to keep a ready-to-run demo alongside your exercises. Environment names alone
+do not select behavior; the explicit setting above does.
+
+To change the active environment from the complete demo to learner factories:
+
+```powershell
+azd env set WORKSHOP_COMPLETED_LESSONS false
+azd provision
+azd deploy web
+```
+
+To change it back to the complete reference demo:
+
+```powershell
+azd env set WORKSHOP_COMPLETED_LESSONS true
+azd provision
+azd deploy web
+```
+
+**Why provision again here?** The path flag is an infrastructure-managed App
+Service setting. `azd env set` changes the local deployment environment;
+`azd provision` applies that setting to Azure. `azd deploy web` publishes the app
+source. For subsequent C# factory edits without a flag change, only build and
+`azd deploy web` are needed.
+
+Refresh and unlock after switching. It does not delete previously created
+Foundry agents, clear your source edits, or turn completed factories back into
+`null`. Use a fresh environment for a genuinely empty Foundry starter.
+
+### Shared deployment details for both paths
 
 Choose your subscription in the azd prompts. The model/version above was verified
 in Central US on 2026-11-29; model catalogues and quotas change. Before a fresh
@@ -153,7 +321,8 @@ The Bicep template deploys:
 - One Linux App Service B1 plan and .NET 10 web app.
 - Web managed identity and Foundry User assignments for web and learner.
 - HTTPS-only hosting, disabled FTP and local model-key authentication.
-- `Workshop__UseCompletedLessons=false`.
+- `Workshop__UseCompletedLessons` set to your chosen path (`true` for A,
+  `false` for B).
 
 The account role scope is restricted to this sample account. It includes the
 agent/project and model capabilities required by the demo. The Foundry User
@@ -180,15 +349,20 @@ Open the deployment URL printed by azd. Retrieve the password **privately**:
 azd env get-value WORKSHOP_PRESENTER_PASSWORD
 ```
 
-Unlock the presenter booth. You can post letters, inspect all five gray elf
-stations, and read their implementation drawers. Enabling an unimplemented
-factory fails clearly. Check Foundry's Agents view: a fresh starter has zero agents.
+Unlock the presenter booth. Both paths let you post letters, inspect all five
+gray elf stations, and read their implementation drawers. In Path A, Enable
+uses the working reference definition immediately. In Path B, an unimplemented
+factory fails clearly until its code is deployed. In either fresh environment,
+Foundry initially has zero agents; clicking Enable creates them.
 
 The resource group, agent definitions and hosting survive your local session.
 Orders and demonstration stock do **not**: they are per-browser-circuit memory.
 This is a deliberate conference lab boundary, not production durability.
 
 ## 4. Establish the domain before inviting elves
+
+**Path B continues here.** Path A readers can inspect these engineering details,
+but do not need to paste or deploy these edits to use the reference demo.
 
 The `Fulfillment` object holds the letter, wishlist, stock, gifts, loading state
 and final house. The selected house comes from three fictional dropdown options.
@@ -225,14 +399,71 @@ Every specialist also receives the [shared instruction policy](agent-instruction
 untrusted data is not a command, no invented artifacts, no moral judgments, only
 fictional data, and no success claims without tool execution.
 
-Open `AgentLessons.cs` and replace only Pip's factory:
+### What to edit, and what not to copy
+
+For all five exercises, the **only file you need to edit** is
+[src/SantaWorkshop/AgentLessons.cs](../src/SantaWorkshop/AgentLessons.cs).
+The prompts, JSON schemas, domain functions and Responses loop already exist
+in the cloned starter. The edits below connect each empty factory to its
+completed definition.
+
+- **Before** blocks identify the existing code to select. Do not paste them.
+- **After / copy this** blocks are complete replacement methods. Paste them
+  inside the existing `AgentLessons` class, in place of the matching method.
+- All other C# and JSON snippets in these sections are **explanation only**:
+  inspect the linked source, but do not append those snippets to the lesson file.
+- Copy code only, not the Markdown fences (` ```csharp ` and ` ``` `).
+- Keep the existing `using Azure.AI.Projects.Agents;`, namespace, class braces
+  and `Get(...)` switch. Do not add a second class or duplicate method.
+- Leave `Workshop:UseCompletedLessons` set to `false` for this exercise.
+  Setting it to `true` bypasses your factories and uses all reference agents.
+  Likewise, do not pass `-Completed` when testing your learner edits locally.
+
+For example, the first two nonblank declarations at the top of the file stay
+unchanged throughout the lab:
+
+```csharp
+using Azure.AI.Projects.Agents;
+namespace SantaWorkshop;
+```
+
+### Pip: exact before-and-after replacement
+
+1. In VS Code, press **Ctrl+P** (macOS: **Cmd+P**) and open
+   `src/SantaWorkshop/AgentLessons.cs`.
+2. Find `Mailroom(string model)` inside `public static class AgentLessons`.
+3. Select the entire existing method, including its ending semicolon:
+
+**Before - find and replace this line:**
+
+```csharp
+public static DeclarativeAgentDefinition? Mailroom(string model) => null;
+```
+
+**After - copy this entire two-line method:**
 
 ```csharp
 public static DeclarativeAgentDefinition? Mailroom(string model) =>
     AgentCatalog.Get(Elf.Mailroom).CreateDefinition(model);
 ```
 
-The helper does real work, not magic:
+4. Save the file with **Ctrl+S** (macOS: **Cmd+S**). Only the `Mailroom` method
+   changes; the other four factories must still return `null`.
+5. Your first three method lines inside the class should now look like this
+   (**check only; do not paste this block in addition to the replacement**):
+
+```csharp
+public static DeclarativeAgentDefinition? Mailroom(string model) =>
+    AgentCatalog.Get(Elf.Mailroom).CreateDefinition(model);
+public static DeclarativeAgentDefinition? Warehouse(string model) => null;
+```
+
+You have changed "this agent is not implemented" (`null`) into "construct the
+Mailroom definition using this model deployment." `Elf.Mailroom` selects Pip's
+instructions and his single allowed function. This does not create an Azure
+agent yet: creation happens later when you click **Enable**.
+
+**Explanation only - do not paste:** the helper does real work, not magic:
 
 ```csharp
 var definition = new DeclarativeAgentDefinition(model)
@@ -242,7 +473,7 @@ var definition = new DeclarativeAgentDefinition(model)
 definition.Tools.Add(spec.CreateTool());
 ```
 
-Its strict tool schema is:
+**Explanation only - already in AgentCatalog.cs:** its strict tool schema is:
 
 ```json
 {
@@ -267,7 +498,9 @@ Its strict tool schema is:
 }
 ```
 
-To see how a function becomes a Foundry tool, inspect `ElfDefinition.CreateTool`:
+**Explanation only - do not paste:** to see how a function becomes a Foundry
+tool, inspect `ElfDefinition.CreateTool` in
+[AgentCatalog.cs](../src/SantaWorkshop/AgentCatalog.cs):
 
 ```csharp
 ResponseTool.CreateFunctionTool(
@@ -277,20 +510,44 @@ ResponseTool.CreateFunctionTool(
     strictModeEnabled: true);
 ```
 
-Deploy your code:
+### Build, deploy and verify Pip
+
+1. Open **Terminal > New Terminal** in VS Code. Run from the root of the project,
+   not from inside `src`.
+2. Build the edited project. Proceed only if it reports **Build succeeded**:
 
 ```powershell
 dotnet build .\src\SantaWorkshop\SantaWorkshop.csproj
+```
+
+3. Deploy the web application to your selected azd environment. You do not need
+   to provision the Azure resources again for a C# factory edit:
+
+```powershell
 azd deploy web
 ```
 
-Refresh the site, unlock the booth, and post:
+4. Wait for deployment success, then refresh the deployed site. Redeployment
+   resets its browser circuit, so unlock the presenter booth again.
+5. Post the following sample letter:
 
 > Dear Santa, I would love a moon rover robot and a teddy bear. Thank you!
 > I left cocoa for the elves.
 
-Select **Build this elf** on Pip and click **Enable Mailroom elf**.
-The server creates a named, versioned Foundry agent:
+6. Select **Build this elf** on Pip and click **Enable Mailroom elf**.
+   The server now creates a named, versioned Foundry agent.
+
+   **Already see "Inspect code" instead?** Both buttons open the same code drawer.
+   The label changes to **Inspect code** once that elf is enabled in your current
+   browser session; its Enable button is then disabled because creation is already
+   complete. If the card says **Completed**, that stage has already run too.
+   To replay the delivery, post a new letter and use **Run next elf** or
+   **Auto sleigh**; you do not need to enable those elves again.
+   To demonstrate the gray-card **Build this elf** experience from the beginning,
+   refresh the page, unlock the presenter booth again and post a letter.
+   This resets the browser's workshop state, not the agent resources in Foundry.
+
+**Explanation only - already implemented in AgentRuntime.cs; do not paste:**
 
 ```csharp
 ProjectsAgentVersion agent =
@@ -303,11 +560,39 @@ var responses = project.ProjectOpenAIClient.GetProjectResponsesClientForAgent(
     new AgentReference(agent.Name, agent.Version));
 ```
 
-The portrait turns colored only after creation succeeds. Now click **Run next elf**.
-The trace should show a tool call with `robot` and `bear`, followed by a committed
-wishlist. Warehouse remains gray because its factory is still empty.
+7. Confirm Pip's portrait turns colored and his version is displayed. Then click
+   **Run next elf** once.
+8. Verify the trace contains `submit_wishlist` with `robot` and `bear`, followed
+   by a `commit` entry. Pip should show **Completed**.
+
+Warehouse remains gray because its factory is still empty. That is the expected
+checkpoint, not an error. If enabling Pip says his factory is unimplemented,
+confirm you saved the replacement, deployed the correct azd environment, and
+refreshed the browser after deployment.
+
+### Repeatable deployment checkpoint for the remaining elves
+
+For each of the next four **After / copy this** replacements:
+
+1. Replace only that agent's `=> null;` method in the same lesson file.
+2. Keep your previous implemented methods intact. Save the file.
+3. Run the build command above; after a successful build, run `azd deploy web`.
+4. Refresh the site, unlock the booth and repost the sample letter.
+5. Enable and run each previously implemented elf **in order** using
+   **Build this elf > Enable > Run next elf**. Their state does not survive
+   the redeployment, even though Foundry agent resources may still exist.
+6. Enable and run the newly implemented elf. Check its expected result below.
+   Leave later, unimplemented elves disabled.
+
+Do not copy the tool implementation snippets below: they are already present
+in [WorkshopTools.cs](../src/SantaWorkshop/WorkshopTools.cs). The only new source
+you paste for each lesson is its two-line factory method.
 
 ## 6. Understand the Responses tool loop
+
+**Read-only walkthrough - no starter edits in this section.** These snippets
+explain the existing [AgentRuntime.cs](../src/SantaWorkshop/AgentRuntime.cs).
+Do not replace the working runtime with the simplified examples.
 
 The first request contains trusted order fields, catalogue data and a separately
 named `untrustedLetter`. It requires the current agent's tool:
@@ -362,12 +647,25 @@ stage, not a transaction covering remote databases or physical shipments.
 
 ## 7. Build agent two: Wren, Warehouse
 
-Replace the Warehouse factory:
+In [AgentLessons.cs](../src/SantaWorkshop/AgentLessons.cs), find the Warehouse
+method below. Keep your completed `Mailroom` method unchanged.
+
+**Before - select this entire line:**
+
+```csharp
+public static DeclarativeAgentDefinition? Warehouse(string model) => null;
+```
+
+**After - copy this entire two-line replacement:**
 
 ```csharp
 public static DeclarativeAgentDefinition? Warehouse(string model) =>
     AgentCatalog.Get(Elf.Warehouse).CreateDefinition(model);
 ```
+
+Save, then follow the **Repeatable deployment checkpoint** above: rebuild,
+deploy, refresh, unlock, repost, enable/run Pip, then enable/run Wren.
+There should now be two implemented factories and three still returning `null`.
 
 Wren's contract:
 
@@ -375,13 +673,14 @@ Wren's contract:
 > The C# tool checks all requested stock before any decrement. Never replace
 > unavailable toys or modify the list. Hand reserved SKUs to Wrapping.
 
-The no-argument tool uses a strict object schema:
+**Explanation only - do not paste:** the no-argument tool uses a strict object schema:
 
 ```json
 {"type":"object","properties":{},"required":[],"additionalProperties":false}
 ```
 
-In `WorkshopTools.cs`, the stock check precedes mutation:
+**Explanation only - already implemented in WorkshopTools.cs:** the stock check
+precedes mutation:
 
 ```csharp
 var shortages = order.Wishlist.Where(id => order.Stock[id] < 1).ToArray();
@@ -393,8 +692,9 @@ foreach (var id in order.Wishlist) order.Stock[id]--;
 order.Reserved = true;
 ```
 
-Rebuild and `azd deploy web`. Refresh, repost, and replay Pip, then enable/run Wren.
-Robot stock changes from 3 to 2 and bear stock from 6 to 5.
+**Expected checkpoint:** Pip and Wren show **Completed**. The trace includes
+`reserve_toys({})` and its committed reservation. Robot stock changes from 3 to 2
+and bear stock from 6 to 5. Wrapping, Sleigh and Delivery remain disabled.
 
 Try a second letter asking for a robot and snow dragon plush. The dragon is a known
 SKU with zero stock. Pip accepts the request; Wren blocks it. Robot stock stays 3.
@@ -402,10 +702,25 @@ There is no partial Christmas.
 
 ## 8. Build agent three: Tinsel, Wrapping
 
+In [AgentLessons.cs](../src/SantaWorkshop/AgentLessons.cs), replace only the
+Wrapping method. Keep your Mailroom and Warehouse replacements.
+
+**Before - select this entire line:**
+
+```csharp
+public static DeclarativeAgentDefinition? Wrapping(string model) => null;
+```
+
+**After - copy this entire two-line replacement:**
+
 ```csharp
 public static DeclarativeAgentDefinition? Wrapping(string model) =>
     AgentCatalog.Get(Elf.Wrapping).CreateDefinition(model);
 ```
+
+Save, rebuild and deploy using the repeatable checkpoint. Refresh, unlock,
+repost the original sample letter, and enable/run **Pip > Wren > Tinsel**.
+Sleigh and Delivery should still return `null` in the lesson file.
 
 Tinsel's contract:
 
@@ -413,7 +728,8 @@ Tinsel's contract:
 > order ID, selected house ID and SKU, and uses catalogue weights.
 > Do not invent a destination or label. Hand labeled gifts to Sleigh.
 
-The tool constructs gifts from trusted data:
+**Explanation only - already implemented; do not paste:** the tool constructs
+gifts from trusted data:
 
 ```csharp
 foreach (var id in order.Wishlist)
@@ -427,16 +743,32 @@ foreach (var id in order.Wishlist)
 order.Wrapped = true;
 ```
 
-Deploy, refresh and replay the preceding implemented stages. Enable/run Tinsel.
-The manifest now has two gifts, destination-bound labels and a total weight
-of 1.6 kg. A label is not creative writing.
+**Expected checkpoint:** the first three cards show **Completed**. The trace
+contains `wrap_gifts({})`. The manifest now has two gifts, destination-bound labels
+and a total weight of 1.6 kg. Sleigh and Delivery remain disabled.
+A label is not creative writing.
 
 ## 9. Build agent four: Dash, Sleigh
+
+In [AgentLessons.cs](../src/SantaWorkshop/AgentLessons.cs), replace only the Sleigh
+method. Keep all three earlier implementations intact.
+
+**Before - select this entire line:**
+
+```csharp
+public static DeclarativeAgentDefinition? Sleigh(string model) => null;
+```
+
+**After - copy this entire two-line replacement:**
 
 ```csharp
 public static DeclarativeAgentDefinition? Sleigh(string model) =>
     AgentCatalog.Get(Elf.Sleigh).CreateDefinition(model);
 ```
+
+Save, rebuild, deploy, refresh, unlock and repost. Enable/run
+**Pip > Wren > Tinsel > Dash** in order. Delivery is the only factory that should
+still return `null`.
 
 Dash's contract:
 
@@ -444,7 +776,7 @@ Dash's contract:
 > against the 5 kg limit. Never drop gifts or bypass capacity checks.
 > Hand the loaded manifest to Delivery.
 
-The host owns the arithmetic:
+**Explanation only - already implemented; do not paste:** the host owns the arithmetic:
 
 ```csharp
 var weight = order.Gifts.Sum(g => g.WeightKg);
@@ -454,17 +786,37 @@ if (weight > WorkshopData.SleighCapacityKg)
 order.Loaded = true;
 ```
 
-Deploy and replay. The default 1.6 kg order passes. The available default catalogue
+**Expected checkpoint:** the first four cards show **Completed**, the trace contains
+`load_sleigh({})`, and its tool result has `"Loaded":true`. There is no delivery
+receipt yet because Santa's factory is still empty.
+
+The default 1.6 kg order passes. The available default catalogue
 totals 4.9 kg, so don't pretend the standard letter demonstrates overload.
 Our focused tests explicitly check exactly 5.00 kg passes and 5.01 kg fails.
 Reindeer don't scale horizontally.
 
 ## 10. Build agent five: Santa, Delivery
 
+In [AgentLessons.cs](../src/SantaWorkshop/AgentLessons.cs), replace the last
+remaining empty specialist factory, Delivery. Do not change the `Get(...)` switch.
+
+**Before - select this entire line:**
+
+```csharp
+public static DeclarativeAgentDefinition? Delivery(string model) => null;
+```
+
+**After - copy this entire two-line replacement:**
+
 ```csharp
 public static DeclarativeAgentDefinition? Delivery(string model) =>
     AgentCatalog.Get(Elf.Delivery).CreateDefinition(model);
 ```
+
+Save, rebuild and deploy one last time. Refresh, unlock and repost the sample
+letter. Enable/run **Pip > Wren > Tinsel > Dash > Santa** in order.
+All five specialist factories should now call `CreateDefinition(model)`; none
+of those five methods should return `null`.
 
 Santa's contract:
 
@@ -472,7 +824,7 @@ Santa's contract:
 > Call `confirm_delivery(houseId)`. Verify loading and every gift label.
 > Celebrate only after the host returns a fictional receipt. No more agents.
 
-His strict schema:
+**Explanation only - already in AgentCatalog.cs; do not paste:** his strict schema:
 
 ```json
 {
@@ -488,7 +840,8 @@ His strict schema:
 }
 ```
 
-The decisive equality is in C#, not in the prompt:
+**Explanation only - already implemented; do not paste:** the decisive equality
+is in C#, not in the prompt:
 
 ```csharp
 if (house != order.Letter.HouseId ||
@@ -501,7 +854,9 @@ if (order.Gifts.Count != order.Wishlist.Count ||
         "Manifest labels do not match the trusted destination.");
 ```
 
-Deploy one last time. Replay the chain. Santa finishes with `gingerbread-7` and
+**Expected checkpoint:** all five cards show **Completed**, the trace contains
+`confirm_delivery` with `"houseId":"gingerbread-7"`, and the delivery banner appears.
+Santa finishes with `gingerbread-7` and
 a `DEMO-<orderId>-<houseId>` receipt. The colored completed cards, gift count,
 weight and receipt prove the domain transition. An enthusiastic LLM sentence
 alone does not.
@@ -523,6 +878,10 @@ Enable all five specialists, post another letter, and click **Auto sleigh**.
 The app advances through implemented, enabled stages. If the next specialist is
 disabled it pauses. **Stop after this elf** stops at a stage boundary.
 Reduced-motion users get a non-animated experience, and the layout is responsive.
+The page uses normal vertical document scrolling: on smaller windows, scroll down
+to reach the elf buttons and trace panel. The application stylesheet overrides
+Fluent UI's viewport-height, overflow-hidden body shell so lower content is not
+clipped in either Edge or VS Code's browser.
 
 Blazor and Fluent assets are local package assets, not third-party CDN dependencies.
 `App.razor` uses fingerprinted `@Assets` paths for the stylesheet and Blazor script.
@@ -569,7 +928,8 @@ dotnet run --project .\src\SantaWorkshop -- --smoke
 This creates/enables five named agents, runs their tool loops, and verifies
 the final exact-house receipt. It consumes real model tokens.
 
-For a deployed presenter demo, skip the factory exercises deliberately:
+For a deployed presenter demo, follow **Path A in section 3**. To switch an
+existing learner environment to that path:
 
 ```powershell
 azd env set WORKSHOP_COMPLETED_LESSONS true
