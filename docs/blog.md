@@ -47,6 +47,9 @@ Both paths create **real Foundry agents** when the app is in Foundry mode.
 "Presenter demo" does not mean offline simulation: simulation is a separate,
 explicitly labeled option described in section 12.
 
+For a screenshot-led tour of both the empty starter and the running demo,
+see [the visual walkthrough in section 11](#visual-walkthrough).
+
 ## 1. What Foundry contributes
 
 A model predicts useful output. A prompt agent gives that model a persistent,
@@ -886,6 +889,117 @@ clipped in either Edge or VS Code's browser.
 Blazor and Fluent assets are local package assets, not third-party CDN dependencies.
 `App.razor` uses fingerprinted `@Assets` paths for the stylesheet and Blazor script.
 For Fluent v5 use `ButtonAppearance.Primary`, not the v4 `Appearance.Accent`.
+
+### Visual walkthrough
+
+These are real screenshots of the local web app configured for **Foundry**,
+connected to the Azure project. The starter capture uses empty learner
+factories; the remaining captures use the completed reference definitions
+(Path A). The hosted Azure app has the same workflow, with the additional
+presenter-password unlock. Reduced motion keeps the captures readable; the
+normal experience animates the journey and active elf.
+
+#### 1. Start with an empty workshop
+
+![Learner starter with the starter banner, five gray specialists and an empty activity wire](images/01-learner-starter.png)
+
+The **LEARNER STARTER** banner identifies Path B. The sample letter is already
+in the editor, but has not been posted. All five specialists are gray, the
+counter is **0 / 5 COMPLETE**, and the wire is empty. Deploying the baseline
+does not create working agents. Implement the factories using sections 4-10,
+or select Path A to try the reference definitions without editing source.
+
+#### 2. Build code, then enable a specialist
+
+Click Pip's **Build this elf** to open the code drawer. It contains the
+instruction contract, C# example and strict function schema; scroll inside the
+drawer to see them. The screenshot focuses on the implementation and approval.
+
+![Pip's C# code drawer with the Enable Mailroom elf button](images/02-build-code.png)
+
+In Path A, **Enable Mailroom elf** creates the registered reference agent in
+Foundry and makes Pip's card colorful and **Ready**. His card button becomes
+**Inspect code**. Repeat for Wren.
+
+In Path B, the drawer is a teaching aid, not a browser code editor. First replace
+the null factory in VS Code, save, build and deploy as described earlier; then
+refresh, unlock and enable that specialist. Enabling a still-empty factory
+reports an error rather than secretly using the reference implementation.
+**Enable creates the agent; it does not process a letter.**
+
+#### 3. Post the Dear Santa letter
+
+Keep the sample request for a moon rover robot and a teddy bear, choose the
+fictional Gingerbread Lane house, and click **Post to the North Pole**.
+
+![Posted letter with Pip and Wren ready, three specialists locked, and a Host letter event](images/03-letter-posted.png)
+
+Posting creates a new order, resets demo stock and per-order progress, and
+records the **Host / letter** event. Enabled specialists remain enabled.
+Nothing has called the model yet: **Ready** is different from **Completed**,
+and the manifest still shows zero gifts.
+
+#### 4. Run the next elf yourself
+
+Click **Run next elf** once. The host invokes Pip, whose gold **Running** card
+identifies the active specialist.
+
+![Run next elf invoking Pip while Wren is ready and the other specialists remain locked](images/04-run-next-elf.png)
+
+Pip calls `submit_wishlist`, accepting `robot` and `bear`. Only after the
+function succeeds and the response completes does his card turn green.
+Click **Run next elf** again to let Wren call `reserve_toys`.
+
+![Two completed elves, Pip and Wren, with Tinsel, Dash and Santa still locked](images/05-two-elves.png)
+
+This is the two-elf checkpoint: **2 / 5 COMPLETE**, two green cards and three
+gray cards. Wren has reserved stock, but there are no wrapped gifts yet, so
+**0 gifts** is correct. The next handoff needs Tinsel, not another Mailroom run.
+
+#### 5. Let Auto sleigh advance through all five stages
+
+Enable Tinsel, Dash and Santa through their code drawers. All five specialists
+are now enabled. Post another sample letter to reset the order while keeping
+those agents ready, then click **Auto sleigh** once.
+
+The following captures come from one uninterrupted automatic run. Gold means
+**Running**, green means **Completed**, and **Ready** means enabled but not yet
+executed. The counter counts committed stages, not the stage currently running.
+The host invokes the next specialist only after the preceding stage commits.
+
+| Pip: interpret the letter | Wren: reserve the requested stock |
+| --- | --- |
+| ![Auto sleigh stage one with Pip running and all other specialists ready](images/06-auto-mailroom.png) | ![Auto sleigh stage two with Pip completed and Wren running](images/07-auto-warehouse.png) |
+| `submit_wishlist` produces the typed wishlist. | `reserve_toys` checks and reserves every SKU atomically. |
+
+| Tinsel: wrap and label | Dash: check capacity and load |
+| --- | --- |
+| ![Auto sleigh stage three with Tinsel running after two committed stages](images/08-auto-wrapping.png) | ![Auto sleigh stage four with Dash running and two wrapped gifts weighing 1.6 kg](images/09-auto-sleigh.png) |
+| `wrap_gifts` binds each label to the trusted order and house. | `load_sleigh` validates the manifest against the 5 kg limit. |
+
+| Santa: verify the destination | The committed delivery artifact |
+| --- | --- |
+| ![Auto sleigh stage five with Santa running after four completed specialists](images/10-auto-santa.png) | ![All five specialists completed with two gifts, 1.6 kg and the exact-house demo receipt](images/11-delivery-complete.png) |
+| `confirm_delivery` checks the exact trusted house and gift labels. | **5 / 5 COMPLETE**, **2 gifts**, **1.6 / 5 kg**, `gingerbread-7` and a `DEMO-...-gingerbread-7` receipt. |
+
+The receipt is an educational delivery artifact, not a real shipment.
+Use **Stop after this elf** during an automatic run when you want to explain
+a handoff; it pauses at the next stage boundary, not halfway through a tool call.
+
+#### 6. Read the elf-to-elf wire
+
+Scroll down to **The elf-to-elf wire**. Its inner log also scrolls; move to the
+bottom to inspect Santa's final tool call and receipt.
+
+![Activity wire showing the Sleigh-to-Delivery handoff, confirm_delivery arguments and result, commit and response ID](images/12-elf-to-elf-wire.png)
+
+Read the event sequence as **start -> tool (pending commit) -> commit ->
+response**. The pending row shows the actual function arguments and returned
+typed state; it is not proof that the stage has committed. The **commit** row,
+completed card and updated manifest establish that the host accepted the stage.
+The **response** row exposes the Foundry response ID for correlation, not hidden
+model reasoning. The wire is application orchestration and tool logging, not
+autonomous agent-to-agent messaging.
 
 ## 12. Test the things Santa cannot afford to guess
 
