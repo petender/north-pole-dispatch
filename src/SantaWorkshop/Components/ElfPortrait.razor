@@ -1,0 +1,21 @@
+<svg viewBox="0 0 100 100" class="elf-portrait" aria-hidden="true">
+    <circle cx="50" cy="50" r="48" fill="var(--portrait-bg, #173d3e)" />
+    <path d="M19 92 Q21 65 50 65 Q79 65 81 92Z" fill="@(Santa ? "#ba3c43" : "#29896e")" />
+    <path d="M37 68 L50 79 L63 68 L67 92 L33 92Z" fill="@(Santa ? "#f8eedc" : "#eabc67")" />
+    <path d="M24 41 L12 33 L21 55 L29 56 M76 41 L88 33 L79 55 L71 56" fill="#e6ac84" />
+    <ellipse cx="50" cy="46" rx="25" ry="25" fill="#f3c6a0" />
+    <path d="M24 34 Q27 9 54 8 L78 23 L67 24 Q54 21 29 37Z" fill="@(Santa ? "#d3474c" : "#39a481")" />
+    <path d="M24 33 Q52 23 76 32 L76 39 Q49 31 24 41Z" fill="#fff3db" />
+    <circle cx="78" cy="23" r="6" fill="#fff3db" />
+    <circle cx="40" cy="46" r="3" fill="#24373b" /><circle cx="61" cy="46" r="3" fill="#24373b" />
+    <ellipse cx="31" cy="55" rx="6" ry="3" fill="#e79c87" /><ellipse cx="69" cy="55" rx="6" ry="3" fill="#e79c87" />
+    @if (Santa)
+    {
+        <path d="M25 53 Q30 83 50 83 Q73 80 76 53 L61 61 L50 57 L39 61Z" fill="#fff3db" />
+    }
+    <path d="M43 58 Q51 66 59 58" stroke="#713f39" stroke-width="2" fill="none" stroke-linecap="round" />
+    <rect x="25" y="85" width="50" height="7" rx="2" fill="#24413d" />
+    <rect x="45" y="83" width="12" height="11" rx="2" fill="#eabc67" />
+</svg>
+
+@code { [Parameter] public bool Santa { get; set; } }

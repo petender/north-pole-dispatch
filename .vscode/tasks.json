@@ -1,0 +1,21 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "build",
+      "type": "shell",
+      "command": "dotnet",
+      "args": ["build", "src\\SantaWorkshop\\SantaWorkshop.csproj"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "rehearse",
+      "type": "shell",
+      "command": "pwsh",
+      "args": ["-File", "scripts\\Start-Local.ps1", "-Completed"],
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}

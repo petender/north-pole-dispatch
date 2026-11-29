@@ -1,0 +1,193 @@
+@page "/"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@implements IDisposable
+@inject WorkshopSession Session
+
+<PageTitle>North Pole Dispatch | Five agents. One magical delivery.</PageTitle>
+
+<div class="snowfall" aria-hidden="true"><span>*</span><span>*</span><span>*</span><span>*</span><span>*</span><span>*</span><span>*</span><span>*</span></div>
+<main>
+    <header class="topbar">
+        <a class="brand" href="/"><span class="brand-star">&#10022;</span> NORTH POLE <strong>DISPATCH</strong></a>
+        <div class="topbar-right"><span class="live-dot"></span> HOLIDAY OPERATIONS
+            <span class="mode-badge">@Session.Options.Mode.ToUpperInvariant()</span>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div>
+            <div class="eyebrow">THE MICROSOFT FOUNDRY HOLIDAY WORKSHOP</div>
+            <h1>A little letter.<br />A <em>lot of agentic magic.</em></h1>
+            <p>Five specialists. Real C# tools. One very important delivery.<br />Follow a wish from the mailbox all the way to the doorstep.</p>
+            <div class="hero-chips"><span>01 / Write</span><i></i><span>02 / Orchestrate</span><i></i><span>03 / Deliver joy</span></div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+            <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+            <div class="santa-medallion"><ElfPortrait Santa="true" /></div>
+            <span class="floating-gift gift-one">&#127873;</span><span class="floating-gift gift-two">&#9993;</span>
+            <span class="art-caption">SANTA'S SYSTEMS ARE GO.</span>
+        </div>
+    </section>
+
+    @if (!Session.Unlocked)
+    {
+        <section class="presenter-lock">
+            <div><strong>Presenter booth</strong><span> Viewing is free. Agent creation and model calls require approval.</span></div>
+            <label class="sr-only" for="password">Presenter password</label>
+            <input id="password" type="password" @bind="password" placeholder="Presenter password" />
+            <FluentButton OnClick="Unlock">Unlock controls</FluentButton>
+        </section>
+    }
+    @if (Session.Options.Mode == "Simulation")
+    {
+        <div class="notice"><strong>SIMULATION MODE</strong> &mdash; scripted keyword matching, real local C# guardrails. No model calls or Foundry agents. Unsupported wishes may be ignored by this offline parser; use the catalogue for rehearsals.</div>
+    }
+    @if (!Session.Options.UseCompletedLessons)
+    {
+        <div class="notice starter"><strong>LEARNER STARTER</strong> &mdash; agent factories begin empty. Open an elf's code drawer, implement that factory, rebuild, then enable the elf.</div>
+    }
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <div class="error" role="alert">@error</div>
+    }
+
+    <div class="workbench">
+        <section class="letter-card">
+            <div class="section-heading"><span class="section-number">01</span><h2>The wish desk</h2><span class="small-tag">FICTIONAL DATA ONLY</span></div>
+            <p class="muted">A little imagination is all it takes to get things moving.</p>
+            <label for="child">Workshop character</label>
+            <input id="child" maxlength="40" @bind="child" disabled="@busy" />
+            <label for="house">Delivery to</label>
+            <select id="house" @bind="houseId" disabled="@busy">
+                @foreach (var house in WorkshopData.Houses) { <option value="@house.Id">@house.Address</option> }
+            </select>
+            <div class="letter-paper">
+                <div class="paper-label">NORTH POLE AIR MAIL <span>&#10022;</span></div>
+                <label class="sr-only" for="letter">Dear Santa letter</label>
+                <textarea id="letter" maxlength="2000" @bind="letter" disabled="@busy"></textarea>
+                <div class="paper-footer">With a sprinkle of holiday hope <span>&#9825;</span></div>
+            </div>
+            <FluentButton Appearance="ButtonAppearance.Primary" OnClick="Post" Disabled="@busy" Class="post-button">Post to the North Pole &#8599;</FluentButton>
+            <div class="catalogue">
+                <div class="eyebrow">TODAY'S TOY CATALOGUE</div>
+                @foreach (var toy in WorkshopData.Toys)
+                {
+                    <span class="toy-chip @(toy.Stock == 0 ? "sold-out" : "")">@toy.Name <small>@toy.WeightKg kg &middot; @(Session.Order?.Stock[toy.Id] ?? toy.Stock) left</small></span>
+                }
+            </div>
+        </section>
+
+        <section class="operations">
+            <div class="section-heading"><span class="section-number">02</span><h2>Inside the workshop</h2><span class="small-tag">@completed / 5 COMPLETE</span></div>
+            <div class="operation-toolbar">
+                <div><strong>@(Session.Order is null ? "Waiting for the first wish" : completed == 5 ? "Joy successfully dispatched!" : "The elves are standing by")</strong><p>Enable a specialist, inspect the code, then run the next handoff.</p></div>
+                <div class="toolbar-buttons">
+                    <FluentButton OnClick="Next" Disabled="@(!CanRun)">Run next elf</FluentButton>
+                    <FluentButton Appearance="ButtonAppearance.Primary" OnClick="Auto" Disabled="@(!CanRun)">Auto sleigh &#9654;</FluentButton>
+                    @if (busy) { <FluentButton OnClick="StopAuto">Stop after this elf</FluentButton> }
+                </div>
+            </div>
+            <div class="journey-track" aria-label="Delivery journey">
+                <div class="journey-line"><div style="width: @(completed * 20)%"></div></div>
+                <span class="traveler @(busy ? "traveling" : "")" style="left: @(Math.Min(completed * 19, 93))%">@(completed < 2 ? "\u2709" : completed < 5 ? "\uD83D\uDEF7" : "\u2605")</span>
+                <span class="track-start">MAILBOX</span><span class="track-end">SNOWFLAKE VILLAGE</span>
+            </div>
+            <div class="elf-grid">
+                @foreach (var step in Session.Steps)
+                {
+                    var spec = AgentCatalog.Get(step.Elf);
+                    <article class="elf-card @step.Status.ToString().ToLowerInvariant() @(step.Enabled ? "enabled" : "")">
+                        <div class="elf-card-top"><span class="elf-index">0@((int)step.Elf + 1)</span><span class="elf-status">@step.Status</span></div>
+                        <ElfPortrait Santa="@(step.Elf == Elf.Delivery)" />
+                        <h3>@spec.Title.Split(" / ")[0]</h3><span class="elf-role">@step.Elf</span>
+                        <p>@spec.Mission</p>
+                        <code>@(spec.FunctionName)()</code>
+                        <FluentButton OnClick="@(() => Inspect(step.Elf))" Disabled="@busy">@(step.Enabled ? "Inspect code" : "Build this elf")</FluentButton>
+                        @if (step.Version is not null) { <small class="version">v@(step.Version)</small> }
+                    </article>
+                }
+            </div>
+            <div class="manifest">
+                <div><span class="eyebrow">SLEIGH MANIFEST</span><strong>@(Session.Order?.Gifts.Count ?? 0) gifts &middot; @(Session.Order?.Gifts.Sum(g => g.WeightKg) ?? 0) / 5 kg</strong></div>
+                <div><span class="eyebrow">VERIFIED DESTINATION</span><strong>@(Session.Order?.DeliveredHouseId ?? "Awaiting Santa's receipt")</strong></div>
+                <span class="manifest-star">&#10022;</span>
+            </div>
+            @if (Session.Order?.DeliveredHouseId is not null)
+            {
+                <div class="delivery-banner"><span>&#10022;</span> Ho ho handoff complete! <small>DEMO-@Session.Order.Id.ToString("N")-@Session.Order.DeliveredHouseId</small></div>
+            }
+        </section>
+    </div>
+
+    <section class="trace-panel">
+        <div class="section-heading"><span class="section-number">03</span><h2>The elf-to-elf wire</h2><span class="small-tag">TOOL CALLS &amp; TYPED HANDOFFS</span></div>
+        <p class="muted">No magical black boxes. Pending tool changes commit only after the agent completes.</p>
+        <div class="trace-log" role="log" aria-live="polite" aria-label="Workshop activity">
+            @if (Session.Trace.Count == 0) { <p class="empty-log">// Waiting for a letter. The cocoa is warm.</p> }
+            @foreach (var item in Session.Trace)
+            {
+                <div class="trace-row @item.Kind.Split(' ')[0]"><time>@item.Time.ToLocalTime().ToString("HH:mm:ss")</time><span class="trace-agent">@(item.Elf?.ToString() ?? "Host")</span><span class="trace-kind">@item.Kind</span><pre>@item.Detail</pre></div>
+            }
+        </div>
+    </section>
+    <footer>Built with .NET 10 + Fluent UI + Microsoft Foundry <span>&#10022;</span> A workshop, not a real child-data or delivery service.</footer>
+</main>
+
+@if (selected is not null)
+{
+    var spec = AgentCatalog.Get(selected.Value);
+    <div class="drawer-overlay" @onclick="Close">
+        <section class="code-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" @onclick:stopPropagation="true">
+            <div class="drawer-header"><div><div class="eyebrow">BUILD A SPECIALIST / 0@((int)spec.Elf + 1)</div><h2 id="drawer-title">@spec.Title</h2></div><FluentButton OnClick="Close" Disabled="@busy" aria-label="Close code drawer">Close</FluentButton></div>
+            <p>@spec.Mission</p>
+            <h3>The instruction contract</h3><pre class="instruction-code">@spec.Instructions</pre>
+            <h3>The C# implementation</h3><pre class="source-code">@spec.Code</pre>
+            <h3>Strict function schema</h3><pre class="source-code">@spec.Parameters</pre>
+            <div class="drawer-actions"><span>Approval creates a real version in Foundry mode. Displayed code is illustrative, never arbitrary browser execution.</span>
+                <FluentButton Appearance="ButtonAppearance.Primary" OnClick="@(() => Enable(spec.Elf))" Disabled="@(busy || !Session.Unlocked || Session.Steps[(int)spec.Elf].Enabled)">Enable @spec.Elf elf</FluentButton>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private string child = "Alex";
+    private string houseId = "gingerbread-7";
+    private string letter = WorkshopData.SampleLetter;
+    private string password = "";
+    private string? error;
+    private Elf? selected;
+    private bool busy;
+    private bool stopAuto;
+    private int completed => Session.Steps.Count(s => s.Status == StepStatus.Completed);
+    private bool CanRun => !busy && Session.Unlocked && Session.Order is not null && completed < 5
+        && Session.Steps[completed].Enabled;
+
+    protected override void OnInitialized() => Session.Changed += Refresh;
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+    private void Inspect(Elf elf) => selected = elf;
+    private void Close() { if (!busy) selected = null; }
+    private void Unlock() { try { Session.Unlock(password); error = null; } catch (InvalidOperationException ex) { error = ex.Message; } finally { password = ""; } }
+    private void Post() { try { Session.Submit(new(child, houseId, letter)); error = null; } catch (InvalidOperationException ex) { error = ex.Message; } }
+    private async Task Enable(Elf elf) => await Guard(async () => { await Session.EnableAsync(elf); selected = null; });
+    private async Task Next() => await Guard(Session.RunNextAsync);
+    private async Task Auto() => await Guard(async () =>
+    {
+        stopAuto = false;
+        while (completed < 5 && !stopAuto)
+        {
+            if (!Session.Steps[completed].Enabled) break;
+            await Session.RunNextAsync();
+            await Task.Delay(500);
+        }
+    });
+    private void StopAuto() => stopAuto = true;
+    private async Task Guard(Func<Task> action)
+    {
+        busy = true; error = null;
+        try { await action(); }
+        catch (Exception ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+    public void Dispose() => Session.Changed -= Refresh;
+}

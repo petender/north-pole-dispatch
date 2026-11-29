@@ -1,0 +1,27 @@
+name: north-pole-dispatch
+metadata:
+  template: north-pole-dispatch@1.0
+services:
+  web:
+    project: ./src/SantaWorkshop
+    language: dotnet
+    host: appservice
+hooks:
+  preup:
+    windows:
+      shell: pwsh
+      run: ./scripts/Initialize-Presenter.ps1
+      interactive: false
+    posix:
+      shell: sh
+      run: ./scripts/initialize-presenter.sh
+      interactive: false
+  preprovision:
+    windows:
+      shell: pwsh
+      run: ./scripts/Initialize-Presenter.ps1
+      interactive: false
+    posix:
+      shell: sh
+      run: ./scripts/initialize-presenter.sh
+      interactive: false

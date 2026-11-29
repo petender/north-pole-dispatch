@@ -1,0 +1,10 @@
+bin/
+obj/
+.azure/
+.vs/
+*.user
+*.zip
+infra/main.json
+infra/resources.json
+appsettings.Local.json
+TestResults/
