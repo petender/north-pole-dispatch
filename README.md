@@ -2,9 +2,6 @@
 
 *A technical, holiday-themed lab for developers who already know .NET.*
 
-**For cloud administrators:** see the [Azure administrator field guide](azure-admin.md)
-for the platform architecture, Foundry execution model, scaling and operations.
-
 Santa has a scaling problem. The letters are arriving, the warehouse is busy,
 and someone has labeled a teddy bear "probably that house over there."
 We can do better than one enormous prompt and a hopeful `Console.WriteLine`.
